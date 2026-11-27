@@ -99,7 +99,6 @@ public class LockService extends AccessibilityService {
         else if (saved == State.UNLOCKED) unlock();
         else state = State.OFF;
         restoring = false;
-        main.post(watch);
     }
 
     @Override public boolean onUnbind(android.content.Intent intent) {
@@ -269,7 +268,10 @@ public class LockService extends AccessibilityService {
         main.post(() -> android.widget.Toast.makeText(this, s, android.widget.Toast.LENGTH_LONG).show());
     }
 
-    /** Once a second: hold the volume while locked; end the session once unpinned while unlocked. */
+    /**
+     * During a session only: hold the volume while locked (4×/s) and end the
+     * session once unpinned while unlocked (1×/s). Between sessions nothing runs.
+     */
     private final Runnable watch = new Runnable() {
         @Override public void run() {
             if (state == State.LOCKED) {
@@ -278,7 +280,7 @@ public class LockService extends AccessibilityService {
             } else if (state == State.UNLOCKED && sawPinned && !pinned()) {
                 end();
             }
-            main.postDelayed(this, state == State.LOCKED ? HOLD_MS : 1000);
+            if (state != State.OFF) main.postDelayed(this, state == State.LOCKED ? HOLD_MS : 1000);
         }
     };
 
@@ -331,6 +333,8 @@ public class LockService extends AccessibilityService {
 
     private void setState(State s) {
         state = s;
+        main.removeCallbacks(watch);
+        if (s != State.OFF) main.postDelayed(watch, s == State.LOCKED ? HOLD_MS : 1000);
         if (prefs != null) prefs.edit().putString("state", s.name()).apply();
         MainActivity.refreshIfShowing();
     }
