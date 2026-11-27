@@ -50,12 +50,18 @@ public class LockService extends AccessibilityService {
 
     /** Option, off by default: unlocking also needs circles 1, 2, 3 tapped on screen. */
     static final String TAP_TO_UNLOCK = "tapToUnlock";
+    /** Option, off by default: a session pins the app and switches to 3-button navigation (needs the helper). */
+    static final String AUTO_SESSION = "autoSession";
 
     static volatile LockService instance;
     /** Last state, readable by the checklist even when the service is off. */
     static volatile State state = State.OFF;
 
     private final Handler main = new Handler(Looper.getMainLooper());
+    /** Helper requests, in order, off the main thread. */
+    private final java.util.concurrent.ExecutorService helperQueue = java.util.concurrent.Executors.newSingleThreadExecutor();
+    /** True while lock() is re-applying a saved state after a restart (not a new session). */
+    private boolean restoring;
     private final int[] keys = new int[PATTERN.length];
     private final long[] times = new long[PATTERN.length];
     private final int[][] keyVolumes = new int[PATTERN.length][];
@@ -88,9 +94,11 @@ public class LockService extends AccessibilityService {
         sawPinned = prefs.getBoolean("sawPinned", false);
         State saved = State.valueOf(prefs.getString("state", State.OFF.name()));
         Log.i(TAG, "connected, restoring " + saved);
+        restoring = true;
         if (saved == State.LOCKED) lock(null);
         else if (saved == State.UNLOCKED) unlock();
         else state = State.OFF;
+        restoring = false;
         main.post(watch);
     }
 
@@ -167,6 +175,7 @@ public class LockService extends AccessibilityService {
     /** @param volumes levels to put back before holding them, or null for the current ones */
     void lock(int[] volumes) {
         Log.i(TAG, "lock");
+        boolean newSession = state == State.OFF && !restoring;
         removeViews();
         if (volumes != null)
             for (int i = 0; i < STREAMS.length; i++) audio.setStreamVolume(STREAMS[i], volumes[i], 0);
@@ -176,6 +185,7 @@ public class LockService extends AccessibilityService {
         wm.addView(blocker, fullScreen(false));
         setState(State.LOCKED);
         if (pinned()) setSawPinned(true);
+        if (newSession) startAutoSession();
     }
 
     /** The key pattern while locked, with the tap-to-unlock option on. */
@@ -202,8 +212,54 @@ public class LockService extends AccessibilityService {
         Log.i(TAG, "end");
         removeViews();
         restoreDnd();
+        endAutoSession();
         setSawPinned(false);
         setState(State.OFF);
+    }
+
+    /**
+     * With the option on: switch to 3-button navigation (remembering the
+     * current mode) and pin the app on screen, through the helper. Starts the
+     * helper first if Wireless debugging happens to be on. The lock is already
+     * up while this runs; if it fails, a toast says why and pinning is manual.
+     */
+    private void startAutoSession() {
+        if (!prefs.getBoolean(AUTO_SESSION, false)) return;
+        helperQueue.execute(() -> {
+            try {
+                if (!ShellHelper.running(this)) ShellHelper.start(this);
+                String nav = ShellHelper.request(this, "nav-get");
+                if (nav != null && nav.startsWith("ok ") && !nav.equals("ok " + ShellHelper.THREE_BUTTON)
+                        && !nav.equals("ok none")) {
+                    prefs.edit().putString("savedNav", nav.substring(3)).apply();
+                    ShellHelper.request(this, "nav-set " + ShellHelper.THREE_BUTTON);
+                }
+                if (!pinned()) {
+                    String r = ShellHelper.request(this, "pin");
+                    if (r != null && r.startsWith("ok")) prefs.edit().putBoolean("autoPinned", true).apply();
+                    else toast("Could not pin: " + r);
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "auto session", e);
+                toast("Pin it yourself: " + e.getMessage());
+            }
+        });
+    }
+
+    /** Puts back what startAutoSession changed. */
+    private void endAutoSession() {
+        String nav = prefs.getString("savedNav", null);
+        boolean unpin = prefs.getBoolean("autoPinned", false);
+        prefs.edit().remove("savedNav").remove("autoPinned").apply();
+        if (nav == null && !unpin) return;
+        helperQueue.execute(() -> {
+            if (unpin && pinned()) ShellHelper.request(this, "unpin");
+            if (nav != null) ShellHelper.request(this, "nav-set " + nav);
+        });
+    }
+
+    private void toast(String s) {
+        main.post(() -> android.widget.Toast.makeText(this, s, android.widget.Toast.LENGTH_LONG).show());
     }
 
     /** Once a second: hold the volume while locked; end the session once unpinned while unlocked. */

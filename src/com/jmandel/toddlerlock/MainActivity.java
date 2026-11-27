@@ -68,11 +68,15 @@ public class MainActivity extends Activity {
                 : "Lets locking block incoming calls and notifications.",
             dnd ? null : "Grant access", () -> open(new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)));
 
+        boolean autoOn = getSharedPreferences("lock", MODE_PRIVATE).getBoolean(LockService.AUTO_SESSION, false);
+        String autoNote = !autoOn ? "" : helperUp
+            ? "\nHandled automatically: the helper is running."
+            : "\nAutomatic pinning is on but the helper is not running (see Options).";
         Integer pinning = system("lock_to_app_enabled");
-        row(pinning == null ? null : pinning == 1, "App pinning is on",
+        row(autoOn && helperUp ? Boolean.TRUE : pinning == null ? null : pinning == 1, "App pinning is on",
             "Settings → Security & privacy → More security & privacy → App pinning. "
                 + "Needed: without pinning, the Home swipe and pulling down the notification shade "
-                + "still work while locked.",
+                + "still work while locked." + autoNote,
             "Open security settings", () -> open(new Intent(Settings.ACTION_SECURITY_SETTINGS)));
 
         Integer exitLocked = secure("lock_to_app_exit_locked");
@@ -89,11 +93,11 @@ public class MainActivity extends Activity {
             "Open accessibility settings", () -> open(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
 
         Integer nav = secure("navigation_mode");
-        row(nav == null ? null : nav == 0, "3-button navigation",
+        row(autoOn && helperUp ? Boolean.TRUE : nav == null ? null : nav == 0, "3-button navigation",
             "With gesture navigation the system handles swipes before the lock sees them: "
                 + "swipe up and hold unpins, and the Back swipe still works inside the app. "
                 + "With 3 buttons the lock covers the buttons. "
-                + "Settings → System → Navigation mode.",
+                + "Settings → System → Navigation mode." + autoNote,
             null, null);
 
         row(null, "Power button covered",
@@ -112,9 +116,27 @@ public class MainActivity extends Activity {
         para("Off: the volume keys alone unlock. Mashing only the volume rocker at random hits up, up, down, down "
             + "about once every 16 presses, so turn this on if she plays with the buttons.");
 
+        android.widget.CheckBox auto = new android.widget.CheckBox(this);
+        auto.setText("Pin the app and switch to 3-button navigation automatically");
+        auto.setTextSize(17);
+        auto.setTextColor(Color.WHITE);
+        auto.setChecked(prefs.getBoolean(LockService.AUTO_SESSION, false));
+        auto.setOnCheckedChangeListener((b, on) -> {
+            prefs.edit().putBoolean(LockService.AUTO_SESSION, on).apply();
+            render();
+        });
+        list.addView(auto);
+        para("Locking then pins whatever app is on screen and switches to 3-button navigation; ending the "
+            + "session unpins and puts your navigation back. Android only lets the shell do this, so Toddler Lock "
+            + "starts a small helper through Wireless debugging (on this phone, no computer). "
+            + "Pair once; after each restart, be on Wi-Fi, turn on Wireless debugging and tap Start helper "
+            + "(you can turn Wireless debugging off again after).");
+        if (auto.isChecked()) helperRows();
+
         heading("Using it");
         para("1. Start the call (or video) in its app and get it how you want.");
-        para("2. Pin that app: Overview → the app's icon → Pin.");
+        para("2. Pin that app: Overview → the app's icon → Pin. (With the automatic option and the helper "
+            + "running, skip this: locking pins it and switches to 3-button navigation.)");
         para("3. Volume up, up, down, down. A yellow padlock appears at the top right. Hand over the phone.");
         para("4. Same keys to unlock: the padlock opens and a yellow border shows the session is still open. "
             + "Same keys again to re-lock.");
@@ -124,6 +146,67 @@ public class MainActivity extends Activity {
             + "is set to alarms only. Unlocking puts Do Not Disturb back.");
         para("Toddler Lock can only see key presses. It cannot read the screen or tap anything "
             + "(see the permissions it declares in res/xml/lock_service.xml).");
+    }
+
+    private TextView helperStatus;
+    /** Last known helper state, so the checklist can count pinning and navigation as handled. */
+    private static volatile boolean helperUp;
+
+    private void helperRows() {
+        helperStatus = new TextView(this);
+        helperStatus.setTextSize(16);
+        helperStatus.setTextColor(Color.WHITE);
+        helperStatus.setPadding(dp(8), dp(8), 0, dp(4));
+        helperStatus.setText("Helper: checking…");
+        list.addView(helperStatus);
+        refreshHelper();
+
+        Button pair = new Button(this);
+        pair.setText("Pair with Wireless debugging (once)");
+        pair.setAllCaps(false);
+        pair.setOnClickListener(v -> startPairing());
+        list.addView(pair);
+        Button start = new Button(this);
+        start.setText("Start helper");
+        start.setAllCaps(false);
+        start.setOnClickListener(v -> {
+            helperStatus.setText("Helper: starting…");
+            new Thread(() -> {
+                String msg;
+                try { ShellHelper.start(this); msg = null; }
+                catch (Exception e) { msg = e.getMessage(); }
+                String m = msg;
+                runOnUiThread(() -> { if (m != null) helperStatus.setText("Helper: not running. " + m); else refreshHelper(); });
+            }).start();
+        });
+        list.addView(start);
+    }
+
+    private void refreshHelper() {
+        TextView status = helperStatus;
+        new Thread(() -> {
+            boolean on = ShellHelper.running(this);
+            boolean changed = on != helperUp;
+            helperUp = on;
+            runOnUiThread(() -> {
+                if (changed) render();
+                else status.setText(on ? "✓  Helper running" : "✗  Helper not running");
+            });
+        }).start();
+    }
+
+    private void startPairing() {
+        if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[] { android.Manifest.permission.POST_NOTIFICATIONS }, 1);
+            return;
+        }
+        PairingReceiver.showPrompt(this, "In Developer options → Wireless debugging, tap \"Pair device with pairing code\". "
+            + "Keep that dialog open, pull down this notification and type the 6-digit code.");
+        open(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS));
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        if (code == 1 && results.length > 0 && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) startPairing();
     }
 
     private String stateText() {

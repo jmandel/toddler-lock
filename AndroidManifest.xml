@@ -7,6 +7,11 @@
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <!-- Puts the microphone back if something mutes it while locked. -->
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- Optional auto pin / 3-button navigation: talks to this phone's own Wireless
+         debugging (127.0.0.1) and to the helper it starts; asks for the pairing code
+         in a notification. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:label="@string/app_name"
@@ -33,6 +38,8 @@
             </intent-filter>
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/lock_service" />
         </service>
+
+        <receiver android:name=".PairingReceiver" android:exported="false" />
 
         <!-- Test hook, shell only (DUMP):
              adb shell am broadcast -n com.jmandel.toddlerlock/.DebugReceiver -a lock|unlock|end|dump|tap-on|tap-off -->
