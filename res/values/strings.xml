@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Toddler Lock</string>
+    <string name="service_name">Toddler Lock</string>
+    <string name="service_description">While locked, swallows every touch and button press over the app on screen. Press volume up, up, down, down to lock or unlock. It can only see key presses: it cannot read the screen or tap anything.</string>
+</resources>

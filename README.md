@@ -1,0 +1,71 @@
+# Toddler Lock
+
+Hand the phone to a toddler during a video call (Meet, WhatsApp, anything)
+without her ending it, muting it or wandering off. While locked, every touch
+and every button except power is swallowed. **Volume up, up, down, down**
+within two seconds locks and unlocks.
+
+- **Locked:** a full-screen layer swallows every touch, including the 3-button
+  navigation bar. Back, volume, mute and media keys are ignored. Call and media
+  volume are held where they were before the pattern and reset if anything
+  changes them. The screen stays on, and Do Not Disturb is set to "alarms only"
+  (blocks calls and notifications; call and media audio keep playing). A yellow
+  padlock shows at the right of the status bar, where Android's mic/camera
+  indicator appears.
+- **Unlocked:** the padlock opens and a yellow border shows the session is still
+  open. Do Not Disturb goes back to what it was. The phone works normally.
+- **End:** unpin the app, or tap "End session" at the top.
+- **Option (off by default):** after the keys, also tap circles 1, 2, 3 at random
+  spots to unlock. Mashing only the volume rocker at random hits the pattern
+  about once every 16 presses.
+
+It is an accessibility service that asks only to filter key events
+(`res/xml/lock_service.xml`). It cannot read the screen or tap anything.
+If the system kills it while locked, it comes back locked (about 2 s).
+
+## Setup on the phone
+
+The app's own screen is a checklist that reads these settings:
+
+1. Install `build/toddlerlock.apk`. Settings → Accessibility → Toddler Lock → on.
+   If greyed out: App info → ⋮ → Allow restricted settings, then try again.
+2. Grant Do Not Disturb access from the checklist.
+3. **App pinning on** (Settings → Security & privacy → More → App pinning), with
+   "Ask for PIN before unpinning".
+4. **3-button navigation** (Settings → System → Navigation mode).
+5. Turn off any accessibility shortcut on the volume keys (holding both keys
+   starts TalkBack, and nothing can block that).
+6. Cover the power button with a case or stand if she finds it.
+
+Use: start the call → pin the app (Overview → icon → Pin) → volume up, up,
+down, down → hand over.
+
+Force-stopping Toddler Lock makes Android turn its accessibility service off;
+turn it back on in Accessibility settings.
+
+## What testing showed
+
+Run on emulators: Android 14 and Android 17 (rootable google_apis images, keys
+written to the kernel input device).
+
+| Setup | Result |
+|---|---|
+| Locked, pinned, 3-button nav | Taps, long presses, edge swipes, Back/Home/mute/volume keys: no escape. Fuzz: 300 random events + 400 with volume keys, 0 escapes, 0 accidental unlocks |
+| Locked, **not pinned** | Home swipe and the notification shade still work: **pinning is required** |
+| Locked, pinned, **gesture nav** | Swipe up and hold unpins (the system sees it before any window), and the Back swipe still works inside the app. Fuzz escaped within ~100 events: **use 3-button nav** |
+| 3-button nav, locked | Single taps on Back/Home/Overview are swallowed. Holding Back + Overview (the 3-button unpin) goes through the same window, so it should be blocked too; **not verified** (could not inject two fingers reliably) — check on the phone |
+| Killed while locked | Comes back locked in ~2 s |
+
+Not testable on an emulator: the power button, and whether a particular call
+app does something odd when covered. Try a real call before relying on it.
+
+## Build and test
+
+    ./build.sh                       # no Gradle: aapt2, javac, d8, apksigner
+    test/setup-emulator.sh           # install + enable service + DND access
+    test/scenario.sh                 # 25 checks; needs a rootable (google_apis) image
+    test/fuzz.sh 300 1               # toddler fuzz; 2nd arg 0 = no volume keys
+
+`adb shell input keyevent` never reaches an accessibility key filter, so the
+tests press keys with `sendevent` on the kernel device, which needs root.
+`DebugReceiver` (shell-only) lets tests lock/unlock/dump state.
