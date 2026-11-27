@@ -231,7 +231,10 @@ public class LockService extends AccessibilityService {
                 String nav = ShellHelper.request(this, "nav-get");
                 if (nav != null && nav.startsWith("ok ") && !nav.equals("ok " + ShellHelper.THREE_BUTTON)
                         && !nav.equals("ok none")) {
-                    prefs.edit().putString("savedNav", nav.substring(3)).apply();
+                    // Switching moves accessibility shortcuts around; keep the user's to put back.
+                    String a11y = ShellHelper.request(this, "a11y-get");
+                    prefs.edit().putString("savedNav", nav.substring(3))
+                        .putString("savedA11y", a11y != null && a11y.startsWith("ok ") ? a11y.substring(3) : null).apply();
                     ShellHelper.request(this, "nav-set " + ShellHelper.THREE_BUTTON);
                 }
                 if (!pinned()) {
@@ -248,13 +251,17 @@ public class LockService extends AccessibilityService {
 
     /** Puts back what startAutoSession changed. */
     private void endAutoSession() {
-        String nav = prefs.getString("savedNav", null);
+        String nav = prefs.getString("savedNav", null), a11y = prefs.getString("savedA11y", null);
         boolean unpin = prefs.getBoolean("autoPinned", false);
-        prefs.edit().remove("savedNav").remove("autoPinned").apply();
+        prefs.edit().remove("savedNav").remove("savedA11y").remove("autoPinned").apply();
         if (nav == null && !unpin) return;
         helperQueue.execute(() -> {
             if (unpin && pinned()) ShellHelper.request(this, "unpin");
             if (nav != null) ShellHelper.request(this, "nav-set " + nav);
+            if (nav != null && a11y != null) {
+                String r = ShellHelper.request(this, "a11y-set " + a11y);
+                if (r == null || !r.equals("ok")) toast("Could not restore accessibility shortcuts: " + r);
+            }
         });
     }
 

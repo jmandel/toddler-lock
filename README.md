@@ -22,7 +22,10 @@ within two seconds locks and unlocks.
 - **Option (off by default): automatic pinning and 3-button navigation.**
   Locking pins whatever app is on screen (never the home screen) and switches
   to 3-button navigation; ending the session (End, or unpinning while
-  unlocked) unpins and puts your navigation mode back. See below.
+  unlocked) unpins and puts your navigation mode back, along with any
+  accessibility shortcuts the switch moved (Android moves a two-finger-swipe
+  shortcut such as magnification to an on-screen button when 3-button
+  navigation comes on, and does not move it back). See below.
 
 It is an accessibility service that asks only to filter key events
 (`res/xml/lock_service.xml`). It cannot read the screen or tap anything.
@@ -63,7 +66,9 @@ Wireless debugging. No computer is involved.
 
 The helper (`Helper.java`) listens on 127.0.0.1 only, needs a random token the
 app keeps, and accepts only: ping, get/set the navigation-bar overlay
-(`com.android.internal.systemui.navbar.*`), pin the app on screen, unpin, quit.
+(`com.android.internal.systemui.navbar.*`), get/set three accessibility-shortcut
+settings (`accessibility_button_mode`, `accessibility_button_targets`,
+`accessibility_gesture_targets`), pin the app on screen, unpin, quit.
 
 The adb side is this app's own Java, written from adb's and BoringSSL's
 sources: SPAKE2 over edwards25519 with BoringSSL's quirks (`adb/Spake2.java`,
@@ -86,7 +91,7 @@ written to the kernel input device).
 | Locked, pinned, **gesture nav** | Swipe up and hold unpins (the system sees it before any window), and the Back swipe still works inside the app. Fuzz escaped within ~100 events: **use 3-button nav** |
 | 3-button nav, locked | Single taps on Back/Home/Overview are swallowed. Holding Back + Overview (the 3-button unpin) goes through the same window, so it should be blocked too; **not verified** (could not inject two fingers reliably) — check on the phone |
 | Killed while locked | Comes back locked in ~2 s |
-| Auto option, starting from gesture nav | Pairing via the notification against the real adbd; helper start; locking pins and switches to 3-button; End and unpinning restore gestures; home screen never pinned; wrong token and unknown commands refused (`test/auto-session.sh`, 20 checks). Fuzz 300 events: 0 escapes |
+| Auto option, starting from gesture nav | Pairing via the notification against the real adbd; helper start; locking pins and switches to 3-button; End and unpinning restore gestures and a magnification gesture shortcut (Settings shows it unchanged, no floating button); home screen never pinned; wrong token and unknown commands refused (`test/auto-session.sh`, 20 checks). Fuzz 300 events: 0 escapes |
 | Helper lifetime | Survives Wireless debugging being turned off; ends when adbd restarts (and at reboot) |
 
 Not testable on an emulator: the power button, and whether a particular call

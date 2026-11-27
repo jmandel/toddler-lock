@@ -25,6 +25,11 @@ dump end >/dev/null; dump auto-on >/dev/null
 a cmd activity task lock stop >/dev/null 2>&1
 a cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural; sleep 3
 check "starts on gesture navigation" 2 "$(nav)"
+# Magnification on the two-finger swipe, as set in Settings; a session must leave it there.
+a settings put secure accessibility_gesture_targets com.android.server.accessibility.MagnificationController
+a settings delete secure accessibility_button_targets >/dev/null; a settings put secure accessibility_button_mode 1
+shortcuts() { a settings list secure | grep -E "^accessibility_(button_mode|button_targets|gesture_targets)=" | sort | tr '\n' ' '; }
+before=$(shortcuts)
 a am force-stop com.android.settings; a am start -W -a android.settings.SETTINGS >/dev/null; sleep 1
 want=$(top)
 
@@ -46,6 +51,8 @@ pattern; sleep 1
 dump end >/dev/null; wait_for pinmode NONE; wait_for nav 2
 check "End unpins" NONE "$(pinmode)"
 check "End puts gesture navigation back" 2 "$(nav)"
+for i in $(seq 30); do [ "$(shortcuts)" = "$before" ] && break; sleep 0.5; done
+check "accessibility shortcuts are as they were" "$before" "$(shortcuts)"
 
 pattern; wait_for pinmode PINNED; wait_for nav 0
 check "second session pins again" "PINNED 0" "$(pinmode) $(nav)"

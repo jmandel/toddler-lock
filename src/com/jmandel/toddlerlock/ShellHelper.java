@@ -90,7 +90,7 @@ final class ShellHelper {
     static String request(Context c, String command) {
         try (Socket s = new Socket()) {
             s.connect(new InetSocketAddress("127.0.0.1", PORT), 500);
-            s.setSoTimeout(8000);
+            s.setSoTimeout(20_000);
             OutputStream out = s.getOutputStream();
             out.write((token(c) + " " + command + "\n").getBytes(StandardCharsets.UTF_8));
             out.flush();

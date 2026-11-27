@@ -21,13 +21,24 @@ import java.util.regex.Pattern;
  *   ping         → "ok VERSION"
  *   nav-get      → the enabled navigation-bar overlay package
  *   nav-set PKG  → enable that navigation-bar overlay (com.android.internal.systemui.navbar.*)
+ *   a11y-get     → the accessibility shortcut settings that a navigation switch moves
+ *   a11y-set K=V…→ write them back (only those keys; "-" means unset), verified
  *   pin          → pin the app on screen (not the launcher); "ok PACKAGE"
  *   unpin        → end pinning
  *   quit         → exit (used to replace an older helper after an update)
  */
 public final class Helper {
-    static final int VERSION = 3;
+    static final int VERSION = 4;
     static final String NAVBAR = "com.android.internal.systemui.navbar.";
+    /**
+     * Switching to 3-button navigation makes Android move gesture shortcuts
+     * (e.g. magnification on a two-finger swipe) to the accessibility button,
+     * and switching back does not move them back. A session saves these
+     * before and restores them after.
+     */
+    static final String[] A11Y_KEYS = {
+        "accessibility_button_mode", "accessibility_button_targets", "accessibility_gesture_targets" };
+    private static final Pattern A11Y_VALUE = Pattern.compile("[A-Za-z0-9._/:$-]*");
     private static final Pattern NAV_PKG = Pattern.compile("com\\.android\\.internal\\.systemui\\.navbar\\.[a-z_]+");
 
     public static void main(String[] args) throws Exception {
@@ -66,6 +77,8 @@ public final class Helper {
                 if (p.length != 3 || !NAV_PKG.matcher(p[2]).matches()) return "err bad package";
                 run("cmd", "overlay", "enable-exclusive", "--category", p[2]);
                 return currentNav().equals(p[2]) ? "ok" : "err still " + currentNav();
+            case "a11y-get": return "ok " + a11yGet();
+            case "a11y-set": return a11ySet(java.util.Arrays.copyOfRange(p, 2, p.length));
             case "pin": return pin();
             case "unpin":
                 run("cmd", "activity", "task", "lock", "stop");
@@ -82,6 +95,44 @@ public final class Helper {
             if (t.startsWith("[x]") && t.contains(NAVBAR)) return t.substring(3).trim();
         }
         return "none";
+    }
+
+    static String a11yGet() throws Exception {
+        StringBuilder sb = new StringBuilder();
+        for (String k : A11Y_KEYS) {
+            String v = run("settings", "get", "secure", k).trim();
+            if (v.isEmpty() || v.equals("null")) v = "-";
+            sb.append(sb.length() == 0 ? "" : " ").append(k).append('=').append(v);
+        }
+        return sb.toString();
+    }
+
+    /**
+     * Writes the saved values. Android rewrites these itself for a moment after
+     * a navigation change, so this writes, waits, checks, and tries again.
+     */
+    static String a11ySet(String[] pairs) throws Exception {
+        java.util.List<String> keys = java.util.Arrays.asList(A11Y_KEYS);
+        StringBuilder want = new StringBuilder();
+        for (String kv : pairs) {
+            int eq = kv.indexOf('=');
+            if (eq < 0 || !keys.contains(kv.substring(0, eq)) || !A11Y_VALUE.matcher(kv.substring(eq + 1)).matches())
+                return "err bad setting " + kv;
+        }
+        for (int attempt = 0; attempt < 4; attempt++) {
+            Thread.sleep(1500);
+            for (String kv : pairs) {
+                String k = kv.substring(0, kv.indexOf('=')), v = kv.substring(kv.indexOf('=') + 1);
+                if (v.equals("-")) run("settings", "delete", "secure", k);
+                else run("settings", "put", "secure", k, v);
+            }
+            Thread.sleep(1000);
+            String now = a11yGet();
+            boolean same = true;
+            for (String kv : pairs) if (!(" " + now + " ").contains(" " + kv + " ")) same = false;
+            if (same) return "ok";
+        }
+        return "err settings did not stick: " + a11yGet();
     }
 
     /** Pins the task of the resumed activity, unless that is the home screen. */
