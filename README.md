@@ -111,3 +111,7 @@ app does something odd when covered. Try a real call before relying on it.
 `adb shell input keyevent` never reaches an accessibility key filter, so the
 tests press keys with `sendevent` on the kernel device, which needs root.
 `DebugReceiver` (shell-only) lets tests lock/unlock/dump state.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
