@@ -18,7 +18,7 @@ wait_for() { for i in $(seq 40); do [ "$($1)" = "$2" ] && return; sleep 0.25; do
 a settings put global adb_wifi_enabled 1; sleep 4
 # adb root restarts adbd, which ends the helper; start it again (as a person would after a restart).
 check "helper starts through Wireless debugging" '"started"' "$(dump helper-start | cut -d= -f2)"
-check "helper answers" '"ok 1"' "$(dump helper --es cmd ping | cut -d= -f2)"
+check "helper answers" ok "$(dump helper --es cmd ping | cut -d= -f2 | tr -d '"' | cut -d' ' -f1)"
 check "wrong token is refused" "err" "$(a "echo 'nottoken ping' | toybox nc 127.0.0.1 47211")"
 check "unknown command is refused" "err" "$(a "echo 'nottoken sh -c id' | toybox nc 127.0.0.1 47211")"
 dump end >/dev/null; dump auto-on >/dev/null

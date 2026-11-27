@@ -14,7 +14,13 @@ within two seconds locks and unlocks.
   indicator appears.
 - **Unlocked:** the padlock opens and a yellow border shows the session is still
   open. Do Not Disturb goes back to what it was. The phone works normally.
-- **End:** unpin the app, or tap "End session" at the top.
+- **Unlocked buttons:** "Lock again" and "End session" at the top (or the keys to re-lock, or unpin to end).
+- **Power button:** cannot be blocked, but while locked the screen is turned straight back on
+  (about 0.6 s). If "Power button instantly locks" is on, the phone locks in that moment and
+  comes back on the lock screen, still covered by the lock (no stray PIN taps); unlock
+  Toddler Lock with the keys, then enter your PIN. With it off, the call comes straight back.
+  Apps cannot change that setting (it needs a system-only permission, checked: even the
+  shell is refused).
 - **Option (off by default):** after the keys, also tap circles 1, 2, 3 at random
   spots to unlock. Mashing only the volume rocker at random hits the pattern
   about once every 16 presses.
@@ -87,6 +93,7 @@ written to the kernel input device).
 | 3-button nav, locked | Single taps on Back/Home/Overview are swallowed. Holding Back + Overview (the 3-button unpin) goes through the same window, so it should be blocked too; **not verified** (could not inject two fingers reliably) — check on the phone |
 | Killed while locked | Comes back locked in ~2 s |
 | Auto option, starting from gesture nav | Pairing via the notification against the real adbd; helper start; locking pins and switches to 3-button; End and unpinning restore gestures; home screen never pinned; wrong token and unknown commands refused (`test/auto-session.sh`, 20 checks). Fuzz 300 events: 0 escapes |
+| Power button while locked | Screen back on within ~0.6 s, every press, including 5 quick presses; with instant lock off, straight back to the pinned app; with it on, the lock screen, which the lock covers |
 | Helper lifetime | Survives Wireless debugging being turned off; ends when adbd restarts (and at reboot) |
 
 Not testable on an emulator: the power button, and whether a particular call

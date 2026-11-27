@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <!-- Puts the microphone back if something mutes it while locked. -->
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- Turns the screen back on if the power button turns it off while locked. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Optional auto pin / 3-button navigation: talks to this phone's own Wireless
          debugging (127.0.0.1) and to the helper it starts; asks for the pairing code
          in a notification. -->

@@ -100,8 +100,12 @@ public class MainActivity extends Activity {
                 + "Settings → System → Navigation mode." + autoNote,
             null, null);
 
-        row(null, "Power button covered",
-            "Nothing can block the power button. A case or stand that covers it stops her turning the screen off.",
+        row(null, "Power button",
+            "Nothing can block it, but while locked Toddler Lock turns the screen straight back on. "
+                + "With \"Power button instantly locks\" on (Settings → Security → Screen lock), the phone locks "
+                + "in that moment and comes back on the lock screen: unlock Toddler Lock with the keys, then your PIN. "
+                + "With it off, the call comes straight back. Apps cannot change that setting for you. "
+                + "A case that covers the button avoids all of this.",
             null, null);
 
         heading("Options");
@@ -139,8 +143,8 @@ public class MainActivity extends Activity {
             + "running, skip this: locking pins it and switches to 3-button navigation.)");
         para("3. Volume up, up, down, down. A yellow padlock appears at the top right. Hand over the phone.");
         para("4. Same keys to unlock: the padlock opens and a yellow border shows the session is still open. "
-            + "Same keys again to re-lock.");
-        para("5. Finish: unpin, or tap \"End session\" at the top.");
+            + "Re-lock with the same keys or \"Lock again\" at the top.");
+        para("5. Finish: tap \"End session\" at the top, or unpin.");
         para("While locked: every touch is swallowed (including the 3-button bar), every button except power is ignored, "
             + "call and media volume are held where they were, the screen stays on, and Do Not Disturb "
             + "is set to alarms only. Unlocking puts Do Not Disturb back.");
