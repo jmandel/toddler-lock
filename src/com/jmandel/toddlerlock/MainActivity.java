@@ -100,12 +100,8 @@ public class MainActivity extends Activity {
                 + "Settings → System → Navigation mode." + autoNote,
             null, null);
 
-        row(null, "Power button",
-            "Nothing can block it, but while locked Toddler Lock turns the screen straight back on. "
-                + "With \"Power button instantly locks\" on (Settings → Security → Screen lock), the phone locks "
-                + "in that moment and comes back on the lock screen: unlock Toddler Lock with the keys, then your PIN. "
-                + "With it off, the call comes straight back. Apps cannot change that setting for you. "
-                + "A case that covers the button avoids all of this.",
+row(null, "Power button covered",
+            "Nothing can block the power button. A case or stand that covers it stops her turning the screen off.",
             null, null);
 
         heading("Options");

@@ -100,30 +100,6 @@ public class LockService extends AccessibilityService {
         else state = State.OFF;
         restoring = false;
         main.post(watch);
-        registerReceiver(screenOff, new android.content.IntentFilter(android.content.Intent.ACTION_SCREEN_OFF));
-    }
-
-    /**
-     * The power button cannot be blocked, but while locked the screen is turned
-     * straight back on: by a wake lock that wakes the device and, if the helper
-     * is running, by a WAKEUP key from the shell as well.
-     */
-    private final android.content.BroadcastReceiver screenOff = new android.content.BroadcastReceiver() {
-        @Override public void onReceive(android.content.Context c, android.content.Intent i) {
-            if (state != State.LOCKED) return;
-            Log.i(TAG, "screen off while locked: waking");
-            wake();
-        }
-    };
-
-    @SuppressWarnings("deprecation")
-    private void wake() {
-        android.os.PowerManager pm = getSystemService(android.os.PowerManager.class);
-        pm.newWakeLock(android.os.PowerManager.SCREEN_BRIGHT_WAKE_LOCK | android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP
-            | android.os.PowerManager.ON_AFTER_RELEASE, "toddlerlock:wake").acquire(3000);
-        helperQueue.execute(() -> {
-            if (!getSystemService(android.os.PowerManager.class).isInteractive()) ShellHelper.request(this, "wake");
-        });
     }
 
     @Override public boolean onUnbind(android.content.Intent intent) {
@@ -137,7 +113,6 @@ public class LockService extends AccessibilityService {
     }
 
     @Override public void onDestroy() {
-        try { unregisterReceiver(screenOff); } catch (RuntimeException ignored) {}
         removeViews();
         instance = null;
         main.removeCallbacksAndMessages(null);

@@ -23,11 +23,10 @@ import java.util.regex.Pattern;
  *   nav-set PKG  → enable that navigation-bar overlay (com.android.internal.systemui.navbar.*)
  *   pin          → pin the app on screen (not the launcher); "ok PACKAGE"
  *   unpin        → end pinning
- *   wake         → turn the screen on (WAKEUP key)
  *   quit         → exit (used to replace an older helper after an update)
  */
 public final class Helper {
-    static final int VERSION = 2;
+    static final int VERSION = 3;
     static final String NAVBAR = "com.android.internal.systemui.navbar.";
     private static final Pattern NAV_PKG = Pattern.compile("com\\.android\\.internal\\.systemui\\.navbar\\.[a-z_]+");
 
@@ -70,9 +69,6 @@ public final class Helper {
             case "pin": return pin();
             case "unpin":
                 run("cmd", "activity", "task", "lock", "stop");
-                return "ok";
-            case "wake":
-                run("input", "keyevent", "KEYCODE_WAKEUP");
                 return "ok";
             case "quit": return "ok bye";
             default: return "err unknown";
