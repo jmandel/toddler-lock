@@ -18,7 +18,6 @@ within two seconds locks and unlocks.
 - **Option (off by default):** after the keys, also tap circles 1, 2, 3 at random
   spots to unlock. Mashing only the volume rocker at random hits the pattern
   about once every 16 presses.
-
 - **Option (off by default): automatic pinning and 3-button navigation.**
   Locking pins whatever app is on screen (never the home screen) and switches
   to 3-button navigation; ending the session (End, or unpinning while
@@ -35,7 +34,8 @@ If the system kills it while locked, it comes back locked (about 2 s).
 
 The app's own screen is a checklist that reads these settings:
 
-1. Install `build/toddlerlock.apk`. Settings → Accessibility → Toddler Lock → on.
+1. Install the APK from the [latest release](https://github.com/jmandel/toddler-lock/releases/latest)
+   (or build it, below). Settings → Accessibility → Toddler Lock → on.
    If greyed out: App info → ⋮ → Allow restricted settings, then try again.
 2. Grant Do Not Disturb access from the checklist.
 3. **App pinning on** (Settings → Security & privacy → More → App pinning), with
@@ -81,8 +81,9 @@ turn it back on in Accessibility settings.
 
 ## What testing showed
 
-Run on emulators: Android 14 and Android 17 (the auto option on Android 17 only) (rootable google_apis images, keys
-written to the kernel input device).
+Run on emulators (rootable google_apis images, keys written to the kernel
+input device): Android 14 and Android 17; the automatic option on Android 17
+only. Everyday use so far is on a Pixel.
 
 | Setup | Result |
 |---|---|
@@ -91,7 +92,7 @@ written to the kernel input device).
 | Locked, pinned, **gesture nav** | Swipe up and hold unpins (the system sees it before any window), and the Back swipe still works inside the app. Fuzz escaped within ~100 events: **use 3-button nav** |
 | 3-button nav, locked | Single taps on Back/Home/Overview are swallowed. Holding Back + Overview (the 3-button unpin) goes through the same window, so it should be blocked too; **not verified** (could not inject two fingers reliably) — check on the phone |
 | Killed while locked | Comes back locked in ~2 s |
-| Auto option, starting from gesture nav | Pairing via the notification against the real adbd; helper start; locking pins and switches to 3-button; End and unpinning restore gestures and a magnification gesture shortcut (Settings shows it unchanged, no floating button); home screen never pinned; wrong token and unknown commands refused (`test/auto-session.sh`, 20 checks). Fuzz 300 events: 0 escapes |
+| Auto option, starting from gesture nav | Pairing via the notification against the real adbd; helper start; locking pins and switches to 3-button; End and unpinning restore gestures and a magnification gesture shortcut (Settings shows it unchanged, no floating button); home screen never pinned; wrong token and unknown commands refused (`test/auto-session.sh`, 21 checks). Fuzz 300 events: 0 escapes |
 | Helper lifetime | Survives Wireless debugging being turned off; ends when adbd restarts (and at reboot) |
 
 Not testable on an emulator: the power button, and whether a particular call
